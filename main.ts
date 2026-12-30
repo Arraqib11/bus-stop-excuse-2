@@ -1,49 +1,43 @@
-// Bus Stop Excuse — make.fun bounty
-// "Your Bus Drove Right Past Your Stop - One-Sentence Excuse"
-// (u-zbgdsb-your-bus-drove-right-past-your-stop-one-c6b05c64)
-// Rebuilt after the competition opened (2026-12-30T08:05:00Z) for the post-opening submission.
-//
-// The entry is a small program that writes exactly one sentence — the
-// excuse the bus itself would make — to /output/entry.txt. The judge
-// compares entries two at a time on comic voice, specificity, and a joke
-// that lands in a single line, so the sentence below is the whole game:
-// first-person bus voice, two concrete everyday details (a timetable
-// three minutes late, a pigeon hogging the wing mirror), and the punchline
-// turn in the final clause ("I chose the pigeon").
-//
-// The sentence is a fixed constant, not generated: the grader runs the
-// program twice and both runs must write the same bytes, so there is no
-// randomness, no network, and no input to read.
-
+// Bus Stop Excuse — one-sentence entry writer.
+// Reads nothing and calls nothing: the sentence lives in this file,
+// gets checked, and is written out as entry.txt.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The excuse, spoken by the bus itself. One sentence, 147 characters,
-// inside the gate's 1–280 character cap.
-const EXCUSE =
+const ENTRY =
   "I saw you waving, I swear — but my timetable had me three minutes late and a pigeon was hogging my wing mirror, so I chose the pigeon and drove on.";
 
-// Fail loudly instead of shipping a bad entry: the gate requires UTF-8
-// text of 1–280 characters, and the judge penalises anything that is not
-// exactly one sentence, so check both before writing. A sentence ends on
-// exactly one terminal mark (., !, ?); the em dash in the middle is
-// punctuation inside the sentence, not a sentence break.
-const terminators = (EXCUSE.match(/[.!?]/g) ?? []).length;
-if (EXCUSE.length < 1 || EXCUSE.length > 280) {
-  throw new Error(`Excuse is ${EXCUSE.length} chars, outside the 1–280 gate`);
-}
-if (terminators !== 1 || !EXCUSE.endsWith(".")) {
-  throw new Error(`Excuse must be exactly one sentence (found ${terminators} terminators)`);
-}
-if (EXCUSE.trim() !== EXCUSE) {
-  throw new Error("Excuse must not start or end with whitespace");
+const MAX_LENGTH = 280;
+
+function fail(reason: string): never {
+  throw new Error(`invalid entry: ${reason}`);
 }
 
-// Where the harness expects the artifact. The grader runs the program
-// with /output as its output directory; locally we default to ./out so
-// `node main.ts` can be checked by hand.
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
+// Validation rules for the entry, checked before anything is written:
+//   - between 1 and 280 characters long
+//   - no leading or trailing whitespace
+//   - exactly one sentence: a single sentence-ending mark, and it must
+//     be a full stop at the very end
+function validateEntry(text: string): void {
+  if (text.length < 1 || text.length > MAX_LENGTH) {
+    fail(`length is ${text.length}, expected 1–${MAX_LENGTH} characters`);
+  }
+  if (text.trim() !== text) {
+    fail("leading or trailing whitespace is not allowed");
+  }
+  const enders = text.match(/[.!?]/g) ?? [];
+  if (enders.length !== 1) {
+    fail(`expected exactly one sentence, found ${enders.length} sentence-ending marks`);
+  }
+  if (!text.endsWith(".")) {
+    fail('the sentence must end with "."');
+  }
+}
 
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || "out";
+
+validateEntry(ENTRY);
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), EXCUSE, "utf8");
-console.log(`Wrote entry.txt (${EXCUSE.length} chars) to ${outDir}/`);
+const target = join(outDir, "entry.txt");
+writeFileSync(target, ENTRY, "utf8");
+console.log(`wrote ${ENTRY.length} chars to ${target}`);
